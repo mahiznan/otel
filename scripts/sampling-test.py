@@ -20,6 +20,7 @@ SCENARIOS = [  # name, path, expected services, is_error
     ("fast",         "/a/fast",         {"gateway", "service-a"}, False),
     ("call-b",       "/a/call-b",       {"gateway", "service-a", "service-b"}, False),
     ("order",        "/a/order/42",     {"gateway", "service-a", "service-b"}, False),
+    ("slow(1.1s)",   "/a/slow?ms=1100", {"gateway", "service-a"}, False),   # kept by a latency policy, not by error
     ("error",        "/a/error",        {"gateway", "service-a"}, True),
     ("boom",         "/a/boom",         {"gateway", "service-a"}, True),
     ("call-b-fail",  "/a/call-b-fail",  {"gateway", "service-a", "service-b"}, True),
@@ -57,6 +58,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("n", nargs="?", type=int, default=20)
     ap.add_argument("--gateway", default="http://gateway-my-project.apps-crc.testing")
+    ap.add_argument("--wait", type=int, default=25, help="seconds to wait before querying (agent batch 5s + collector tail decision_wait 10s)")
     ap.add_argument("--jaeger", default="http://jaeger-my-project.apps-crc.testing")
     a = ap.parse_args()
     fmt = "%Y-%m-%dT%H:%M:%SZ"
@@ -67,12 +69,12 @@ def main():
     for i in range(a.n):
         for name, path, _, _ in SCENARIOS:
             codes[name][get(a.gateway + path)[0]] += 1
-    print("waiting 10s for agents to flush (batch span processor delay is 5s) ...")
-    time.sleep(10)
+    print(f"waiting {a.wait}s for agents/collector to flush ...")
+    time.sleep(a.wait)
     end = (dt.datetime.now(dt.UTC) + dt.timedelta(seconds=30)).strftime(fmt)
     traces = fetch_traces(a.jaeger, start, end)
 
-    paths = {p: n for n, p, _, _ in SCENARIOS}
+    paths = {p.split("?")[0]: n for n, p, _, _ in SCENARIOS}
     kept, complete, partial = (collections.Counter() for _ in range(3))
     orphans = collections.Counter()
     for tid, spans in traces.items():
@@ -98,6 +100,6 @@ def main():
     print("\norphan traces (no gateway span):", dict(orphans) or "none")
     if tot["ERROR_kept"] < tot["ERROR_sent"]:
         print(f"!! {tot['ERROR_sent']-tot['ERROR_kept']} error traces were NOT recorded "
-              "(expected with head sampling < 100%; tail sampling in a collector fixes this)")
+              "(expected when sampling < 100% for errors)")
 
 if __name__ == "__main__": main()

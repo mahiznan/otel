@@ -15,7 +15,7 @@ spec:
         - name: OTEL_SERVICE_NAME
           value: "service-b"
         - name: OTEL_EXPORTER_OTLP_ENDPOINT
-          value: "http://jaeger:4318"
+          value: "http://otel-collector:4318"
         - name: OTEL_EXPORTER_OTLP_PROTOCOL
           value: "http/protobuf"
         - name: OTEL_TRACES_EXPORTER
@@ -58,7 +58,7 @@ spec:
         - name: OTEL_SERVICE_NAME
           value: "service-a"
         - name: OTEL_EXPORTER_OTLP_ENDPOINT
-          value: "http://jaeger:4318"
+          value: "http://otel-collector:4318"
         - name: OTEL_EXPORTER_OTLP_PROTOCOL
           value: "http/protobuf"
         - name: OTEL_TRACES_EXPORTER
@@ -103,7 +103,7 @@ spec:
         - name: OTEL_SERVICE_NAME
           value: "gateway"
         - name: OTEL_EXPORTER_OTLP_ENDPOINT
-          value: "http://jaeger:4318"
+          value: "http://otel-collector:4318"
         - name: OTEL_EXPORTER_OTLP_PROTOCOL
           value: "http/protobuf"
         - name: OTEL_TRACES_EXPORTER

@@ -1,0 +1,86 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: otel-collector-config}
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          grpc: {endpoint: 0.0.0.0:4317}
+          http: {endpoint: 0.0.0.0:4318}
+
+    processors:
+      memory_limiter:
+        check_interval: 1s
+        limit_mib: 400
+      # Tail sampling: wait until a trace is (probably) finished, then decide.
+      # A trace is kept if ANY policy matches.
+      tail_sampling:
+        decision_wait: 10s          # how long to buffer spans of a trace before deciding
+        num_traces: 50000           # max traces buffered in memory
+        expected_new_traces_per_sec: 100
+        policies:
+          - name: keep-errors       # 100% of traces containing an ERROR span
+            type: status_code
+            status_code: {status_codes: [ERROR]}
+          - name: keep-slow         # 100% of traces slower than 1s
+            type: latency
+            latency: {threshold_ms: 1000}
+          - name: sample-rest       # 10% of everything else
+            type: probabilistic
+            probabilistic: {sampling_percentage: 10}
+      batch: {}
+
+    exporters:
+      otlp/jaeger:
+        endpoint: jaeger:4317
+        tls: {insecure: true}
+      debug:
+        verbosity: basic            # prints "traces: N spans" per batch to the collector log
+
+    service:
+      telemetry:
+        metrics:
+          level: detailed
+          readers:
+            - pull:
+                exporter:
+                  prometheus: {host: 0.0.0.0, port: 8888}
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, tail_sampling, batch]
+          exporters: [otlp/jaeger, debug]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: otel-collector, labels: {app: otel-collector}}
+spec:
+  replicas: 1    # tail sampling needs ALL spans of a trace on ONE instance
+  selector: {matchLabels: {app: otel-collector}}
+  template:
+    metadata: {labels: {app: otel-collector}}
+    spec:
+      containers:
+      - name: otel-collector
+        image: docker.io/otel/opentelemetry-collector-contrib:0.166.0
+        args: ["--config=/conf/config.yaml"]
+        ports:
+        - {containerPort: 4317, name: otlp-grpc}
+        - {containerPort: 4318, name: otlp-http}
+        - {containerPort: 8888, name: metrics}
+        volumeMounts: [{name: conf, mountPath: /conf}]
+        readinessProbe: {tcpSocket: {port: 4318}, initialDelaySeconds: 5}
+      volumes:
+      - name: conf
+        configMap: {name: otel-collector-config}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: otel-collector, labels: {app: otel-collector}}
+spec:
+  selector: {app: otel-collector}
+  ports:
+  - {name: otlp-grpc, port: 4317, targetPort: 4317}
+  - {name: otlp-http, port: 4318, targetPort: 4318}
+  - {name: metrics, port: 8888, targetPort: 8888}
