@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: service-b, labels: {app: service-b}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: service-b}}
+  template:
+    metadata: {labels: {app: service-b}}
+    spec:
+      containers:
+      - name: service-b
+        image: image-registry.openshift-image-registry.svc:5000/my-project/service-b:1
+        ports: [{containerPort: 8080}]
+        readinessProbe: {tcpSocket: {port: 8080}, initialDelaySeconds: 10}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: service-b, labels: {app: service-b}}
+spec:
+  selector: {app: service-b}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: service-a, labels: {app: service-a}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: service-a}}
+  template:
+    metadata: {labels: {app: service-a}}
+    spec:
+      containers:
+      - name: service-a
+        image: image-registry.openshift-image-registry.svc:5000/my-project/service-a:3
+        ports: [{containerPort: 8080}]
+        env:
+        - {name: SERVICE_B_URL, value: "http://service-b:8080"}
+        readinessProbe: {tcpSocket: {port: 8080}, initialDelaySeconds: 10}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: service-a, labels: {app: service-a}}
+spec:
+  selector: {app: service-a}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gateway, labels: {app: gateway}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: gateway}}
+  template:
+    metadata: {labels: {app: gateway}}
+    spec:
+      containers:
+      - name: gateway
+        image: image-registry.openshift-image-registry.svc:5000/my-project/gateway:1
+        ports: [{containerPort: 8080}]
+        env:
+        - {name: SERVICE_A_URL, value: "http://service-a:8080"}
+        - {name: SERVICE_B_URL, value: "http://service-b:8080"}
+        readinessProbe: {tcpSocket: {port: 8080}, initialDelaySeconds: 10}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: gateway, labels: {app: gateway}}
+spec:
+  selector: {app: gateway}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata: {name: gateway}
+spec:
+  to: {kind: Service, name: gateway}
+  port: {targetPort: 8080}

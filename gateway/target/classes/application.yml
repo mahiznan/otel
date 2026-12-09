@@ -1,0 +1,12 @@
+server.port: 8080
+spring:
+  application.name: gateway
+  cloud.gateway.server.webflux.routes:
+    - id: service-a
+      uri: ${SERVICE_A_URL:http://localhost:8081}
+      predicates: [ Path=/a/** ]
+      filters: [ StripPrefix=1 ]
+    - id: service-b
+      uri: ${SERVICE_B_URL:http://localhost:8082}
+      predicates: [ Path=/b/** ]
+      filters: [ StripPrefix=1 ]
