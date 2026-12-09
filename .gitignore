@@ -1,0 +1,32 @@
+# Maven build output (jars, classes)
+target/
+*.jar
+*.war
+*.class
+dependency-reduced-pom.xml
+
+# OTel Java agent: large binary, fetch with agent/download.sh
+agent/*.jar
+
+# Local logs
+*.log
+logs-*.txt
+nohup.out
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# OS
+.DS_Store
+
+# Secrets / local env (never commit tokens or credentials)
+.env
+*.env
+kubeconfig
+*.kubeconfig

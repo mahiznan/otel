@@ -9,9 +9,28 @@ spec:
     spec:
       containers:
       - name: service-b
-        image: image-registry.openshift-image-registry.svc:5000/my-project/service-b:1
+        image: image-registry.openshift-image-registry.svc:5000/my-project/service-b:5
         ports: [{containerPort: 8080}]
-        readinessProbe: {tcpSocket: {port: 8080}, initialDelaySeconds: 10}
+        env:
+        - name: OTEL_SERVICE_NAME
+          value: "service-b"
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "http://jaeger:4318"
+        - name: OTEL_EXPORTER_OTLP_PROTOCOL
+          value: "http/protobuf"
+        - name: OTEL_TRACES_EXPORTER
+          value: "otlp,logging"
+        - name: OTEL_METRICS_EXPORTER
+          value: "none"
+        - name: OTEL_LOGS_EXPORTER
+          value: "none"
+        - name: OTEL_TRACES_SAMPLER
+          value: "always_on"
+        - name: OTEL_PROPAGATORS
+          value: "tracecontext,baggage"
+        - name: LOGGING_PATTERN_LEVEL
+          value: "trace_id=%X{trace_id} span_id=%X{span_id} %5p"
+        readinessProbe: {tcpSocket: {port: 8080}, initialDelaySeconds: 15}
 ---
 apiVersion: v1
 kind: Service
@@ -31,11 +50,30 @@ spec:
     spec:
       containers:
       - name: service-a
-        image: image-registry.openshift-image-registry.svc:5000/my-project/service-a:3
+        image: image-registry.openshift-image-registry.svc:5000/my-project/service-a:5
         ports: [{containerPort: 8080}]
         env:
-        - {name: SERVICE_B_URL, value: "http://service-b:8080"}
-        readinessProbe: {tcpSocket: {port: 8080}, initialDelaySeconds: 10}
+        - name: SERVICE_B_URL
+          value: "http://service-b:8080"
+        - name: OTEL_SERVICE_NAME
+          value: "service-a"
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "http://jaeger:4318"
+        - name: OTEL_EXPORTER_OTLP_PROTOCOL
+          value: "http/protobuf"
+        - name: OTEL_TRACES_EXPORTER
+          value: "otlp,logging"
+        - name: OTEL_METRICS_EXPORTER
+          value: "none"
+        - name: OTEL_LOGS_EXPORTER
+          value: "none"
+        - name: OTEL_TRACES_SAMPLER
+          value: "always_on"
+        - name: OTEL_PROPAGATORS
+          value: "tracecontext,baggage"
+        - name: LOGGING_PATTERN_LEVEL
+          value: "trace_id=%X{trace_id} span_id=%X{span_id} %5p"
+        readinessProbe: {tcpSocket: {port: 8080}, initialDelaySeconds: 15}
 ---
 apiVersion: v1
 kind: Service
@@ -55,12 +93,32 @@ spec:
     spec:
       containers:
       - name: gateway
-        image: image-registry.openshift-image-registry.svc:5000/my-project/gateway:1
+        image: image-registry.openshift-image-registry.svc:5000/my-project/gateway:4
         ports: [{containerPort: 8080}]
         env:
-        - {name: SERVICE_A_URL, value: "http://service-a:8080"}
-        - {name: SERVICE_B_URL, value: "http://service-b:8080"}
-        readinessProbe: {tcpSocket: {port: 8080}, initialDelaySeconds: 10}
+        - name: SERVICE_A_URL
+          value: "http://service-a:8080"
+        - name: SERVICE_B_URL
+          value: "http://service-b:8080"
+        - name: OTEL_SERVICE_NAME
+          value: "gateway"
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "http://jaeger:4318"
+        - name: OTEL_EXPORTER_OTLP_PROTOCOL
+          value: "http/protobuf"
+        - name: OTEL_TRACES_EXPORTER
+          value: "otlp,logging"
+        - name: OTEL_METRICS_EXPORTER
+          value: "none"
+        - name: OTEL_LOGS_EXPORTER
+          value: "none"
+        - name: OTEL_TRACES_SAMPLER
+          value: "always_on"
+        - name: OTEL_PROPAGATORS
+          value: "tracecontext,baggage"
+        - name: LOGGING_PATTERN_LEVEL
+          value: "trace_id=%X{trace_id} span_id=%X{span_id} %5p"
+        readinessProbe: {tcpSocket: {port: 8080}, initialDelaySeconds: 15}
 ---
 apiVersion: v1
 kind: Service

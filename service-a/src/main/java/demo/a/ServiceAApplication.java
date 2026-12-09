@@ -10,6 +10,12 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.instrumentation.annotations.SpanAttribute;
+import io.opentelemetry.instrumentation.annotations.WithSpan;
+
 import java.util.Map;
 
 @SpringBootApplication
@@ -66,5 +72,42 @@ public class ServiceAApplication {
     public Map<String, Object> callBFail() {
         log.info("service-a /call-b-fail -> B /fail");
         return Map.of("downstream", client.get().uri("/fail").retrieve().body(Map.class));
+    }
+
+    /** Custom span + attributes + events: gateway -> A (price-order span) -> B inventory */
+    @GetMapping("/order/{id}")
+    public Map<String, Object> order(@PathVariable String id, @RequestParam(defaultValue = "3") int items)
+            throws InterruptedException {
+        Span span = Span.current();                       // the SERVER span created by the agent
+        span.setAttribute("order.id", id);
+        span.setAttribute("order.items", items);
+        span.addEvent("order.received");
+        log.info("service-a /order/{} items={}", id, items);
+        double total = price(id, items);
+        span.addEvent("order.priced", Attributes.of(AttributeKey.doubleKey("order.total"), total));
+        Map<?, ?> stock = client.get().uri("/inventory/sku-" + id).retrieve().body(Map.class);
+        return Map.of("service", "service-a", "orderId", id, "total", total, "stock", stock);
+    }
+
+    /** @WithSpan makes the agent create a child span named "price-order" */
+    @WithSpan("price-order")
+    double price(@SpanAttribute("order.id") String id, @SpanAttribute("order.items") int items)
+            throws InterruptedException {
+        Thread.sleep(120);
+        return items * 9.99;
+    }
+
+    /** Unhandled exception: the agent records it as an exception event (stack trace) on the span */
+    @GetMapping("/boom")
+    public Map<String, String> boom() {
+        log.error("service-a /boom -> unhandled exception");
+        throw new IllegalStateException("A exploded: unhandled exception");
+    }
+
+    /** B throws an unhandled exception; A's RestClient raises and A does not catch it either */
+    @GetMapping("/call-b-boom")
+    public Map<String, Object> callBBoom() {
+        log.info("service-a /call-b-boom -> B /boom");
+        return Map.of("downstream", client.get().uri("/boom").retrieve().body(Map.class));
     }
 }

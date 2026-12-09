@@ -8,6 +8,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.opentelemetry.instrumentation.annotations.SpanAttribute;
+import io.opentelemetry.instrumentation.annotations.WithSpan;
+
 import java.util.Map;
 
 @SpringBootApplication
@@ -34,5 +37,23 @@ public class ServiceBApplication {
     public Map<String, String> fail() {
         log.warn("service-b /fail -> 500");
         throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "B failed on purpose");
+    }
+
+    @GetMapping("/inventory/{sku}")
+    public Map<String, Object> inventory(@PathVariable String sku) throws InterruptedException {
+        log.info("service-b /inventory/{}", sku);
+        return Map.of("service", "service-b", "sku", sku, "inStock", checkStock(sku));
+    }
+
+    @WithSpan("check-stock")
+    int checkStock(@SpanAttribute("inventory.sku") String sku) throws InterruptedException {
+        Thread.sleep(30);
+        return 42;
+    }
+
+    @GetMapping("/boom")
+    public Map<String, String> boom() {
+        log.error("service-b /boom -> unhandled exception");
+        throw new IllegalStateException("B exploded: unhandled exception");
     }
 }
